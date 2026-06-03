@@ -1,0 +1,61 @@
+package com.livestreaming.LiveServer.services;
+
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Service;
+
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.Path;
+
+@Service
+public class StreamService {
+    private Process ffmpegProcess;
+    private static final String HLS_OUTPUT_DIR = "stream-output";
+    private static final int RTMP_PORT = 1935;
+
+    public void startStream() throws Exception{
+        Path outputPath = Paths.get(HLS_OUTPUT_DIR);
+        Files.createDirectories(outputPath);
+
+        /**FFMPEG commands
+         * -i: input (RTMP)
+         * -c:v copy : don't re-encode video, just copy
+         * -c:a copy : don't re-encode audio, just copy
+         * -f hls : output formal is HLS
+         * -hls_time 2 : each chunk is 2 seconds
+         * -hls_list_size : keep last 5 chunks in playlist
+         * -hls_flags delete_segments : delete old chunks to save disk
+         */
+        ProcessBuilder builder = new ProcessBuilder(
+                "ffmpeg",
+                "-listen", "1",
+                "-i", "rtmp://localhost:" + RTMP_PORT + "/live/stream",
+                "-c:v", "copy",
+                "-c:a", "copy",
+                "-f", "hls",
+                "-hls_time", "2",
+                "-hls_list_size", "5",
+                "-hls_flags", "delete_segments",
+                HLS_OUTPUT_DIR + "/stream.m3u8"
+        );
+
+        builder.redirectErrorStream(true);
+        builder.inheritIO();
+
+        ffmpegProcess = builder.start();
+        System.out.println("FFMPEG process started. Waiting for encoder on port 1935");
+    }
+
+    public boolean isRunning() {
+        return ffmpegProcess != null && ffmpegProcess.isAlive();
+    }
+
+    @PreDestroy
+    public void stopStream(){
+        if(ffmpegProcess != null && ffmpegProcess.isAlive()){
+//            ffmpegProcess.destroyForcibly();
+            ffmpegProcess.destroy();
+            System.out.println("FFMPEG process stopped");
+        }
+    }
+}
