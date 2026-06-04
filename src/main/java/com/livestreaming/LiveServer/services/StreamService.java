@@ -29,7 +29,7 @@ public class StreamService {
         ProcessBuilder builder = new ProcessBuilder(
                 "ffmpeg",
                 "-listen", "1",
-                "-i", "rtmp://localhost:" + RTMP_PORT + "/live/stream",
+                "-i", "rtmp://0.0.0.0:" + RTMP_PORT + "/live/stream",
                 "-c:v", "copy",
                 "-c:a", "copy",
                 "-f", "hls",

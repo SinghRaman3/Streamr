@@ -36,4 +36,4 @@ build/
 stream-output/
 application.yaml
 *.class
-applicatio-secret.properties
+application-secret.properties
