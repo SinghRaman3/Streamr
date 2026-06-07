@@ -1,5 +1,6 @@
 package com.livestreaming.LiveServer.controllers;
 
+import com.livestreaming.LiveServer.services.CacheService;
 import com.livestreaming.LiveServer.services.StreamService;
 import org.springframework.core.io.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,11 +17,13 @@ import java.nio.file.Paths;
 @RestController
 @RequestMapping("/stream")
 public class StreamController {
+    private final CacheService cacheService;
     private StreamService streamService;
 
     @Autowired
-    public StreamController(StreamService streamService) {
+    public StreamController(StreamService streamService, CacheService cacheService) {
         this.streamService = streamService;
+        this.cacheService = cacheService;
     }
 
     @PostMapping("/start")
@@ -43,24 +46,19 @@ public class StreamController {
     }
 
     @GetMapping("/{filename:.+}")
-    public ResponseEntity<Resource> serveFile(@PathVariable String filename) {
+    public ResponseEntity<byte[]> serveFile(@PathVariable String filename) {
         try {
-            Path filePath = Paths.get("stream-output").resolve(filename);
-            File file = filePath.toFile();
-
-            if(!file.exists()) {
+            byte[] fileBytes = cacheService.getFile(filename);
+            if(fileBytes == null) {
                 return ResponseEntity.notFound().build();
             }
-
-            Resource resource = new FileSystemResource(file);
 
             String contentType = filename.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/MP2T";
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*")
                     .contentType(MediaType.parseMediaType(contentType))
-                    .body(resource);
-
+                    .body(fileBytes);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }
