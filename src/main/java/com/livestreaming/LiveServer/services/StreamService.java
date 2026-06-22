@@ -1,17 +1,27 @@
 package com.livestreaming.LiveServer.services;
 
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.Path;
+import java.util.Set;
 
 @Service
 public class StreamService {
     private Process ffmpegProcess;
     private static final String HLS_OUTPUT_DIR = "stream-output";
     private static final int RTMP_PORT = 1935;
+
+    private RedisTemplate<String, byte[]> redisTemplate;
+
+    @Autowired
+    public StreamService(RedisTemplate<String, byte[]> redisTemplate) {
+        this.redisTemplate = redisTemplate;
+    }
 
     public void startStream() throws Exception{
         Path outputPath = Paths.get(HLS_OUTPUT_DIR);
@@ -62,6 +72,13 @@ public class StreamService {
 //            ffmpegProcess.destroyForcibly();
             ffmpegProcess.destroy();
             System.out.println("FFMPEG process stopped");
+        }
+
+        // Clear stale cache when stream ends
+        Set<String> keys = redisTemplate.keys("stream:*");
+        if (keys != null && !keys.isEmpty()) {
+            redisTemplate.delete(keys);
+            System.out.println("Stream cache cleared");
         }
     }
 }
