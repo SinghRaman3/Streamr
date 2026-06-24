@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.Path;
@@ -12,18 +13,31 @@ import java.util.Set;
 
 @Service
 public class StreamService {
+    private final CacheService cacheService;
     private Process ffmpegProcess;
     private static final String HLS_OUTPUT_DIR = "stream-output";
     private static final int RTMP_PORT = 1935;
 
+    private String currentSessionId;
+
     private RedisTemplate<String, byte[]> redisTemplate;
 
     @Autowired
-    public StreamService(RedisTemplate<String, byte[]> redisTemplate) {
+    public StreamService(RedisTemplate<String, byte[]> redisTemplate, CacheService cacheService) {
         this.redisTemplate = redisTemplate;
+        this.cacheService = cacheService;
     }
 
     public void startStream() throws Exception{
+        currentSessionId = String.valueOf(System.currentTimeMillis());
+
+        File outputDir = new File(HLS_OUTPUT_DIR);
+        if (outputDir.exists()) {
+            for (File file : outputDir.listFiles()) {
+                file.delete();
+            }
+        }
+
         Path outputPath = Paths.get(HLS_OUTPUT_DIR);
         Files.createDirectories(outputPath);
 
@@ -74,11 +88,20 @@ public class StreamService {
             System.out.println("FFMPEG process stopped");
         }
 
-        // Clear stale cache when stream ends
-        Set<String> keys = redisTemplate.keys("stream:*");
-        if (keys != null && !keys.isEmpty()) {
-            redisTemplate.delete(keys);
-            System.out.println("Stream cache cleared");
+//        // Clear stale cache when stream ends
+//        Set<String> keys = redisTemplate.keys("stream:*");
+//        if (keys != null && !keys.isEmpty()) {
+//            redisTemplate.delete(keys);
+//            System.out.println("Stream cache cleared");
+//        }
+
+        if(currentSessionId != null){
+            cacheService.clearSessionCache(currentSessionId);
+            currentSessionId = null;
         }
+    }
+
+    public String getCurrentSessionId(){
+        return currentSessionId;
     }
 }

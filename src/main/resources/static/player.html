@@ -609,12 +609,28 @@
 
             const msg = await res.text();
             setStatus(msg, false);
-            setTimeout(loadPlayer, 2000);
+            pollForStream();
         } catch (e) {
             setStatus('Error: ' + e.message, false);
             btn.disabled = false;
             btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg> Go Live`;
         }
+    }
+
+    function pollForStream() {
+        setStatus("Waiting for OBS to connect....", false)
+
+        const poll = setInterval(async () => {
+            try{
+                const res = await fetch('/stream/stream.m3u8')
+                if (res.ok) {
+                    clearInterval(poll)
+                    setStatus("Stream deteced, loading player...", false);
+                    loadPlayer();
+                }
+            }
+             catch (e) {}
+        }, 1000);
     }
 
     async function stopStream() {

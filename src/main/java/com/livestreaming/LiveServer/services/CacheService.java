@@ -1,7 +1,9 @@
 package com.livestreaming.LiveServer.services;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.Files;
@@ -26,9 +28,10 @@ public class CacheService {
     //.ts file is cached for 1 hour
     private static final long CHUNK_TTL_SECONDS = 3600;
 
-    public byte[] getFile(String filename) throws Exception {
-        String cacheKey = "stream:" + filename;
-
+    public byte[] getFile(String filename, String sessionId) throws Exception {
+        String cacheKey = "stream:" + sessionId + filename;
+        System.out.println("Cache key: " + cacheKey);
+        
         //check cache
         byte[] cacheValue = redisTemplate.opsForValue().get(cacheKey);
         if (cacheValue != null) {
@@ -36,6 +39,8 @@ public class CacheService {
         }
 
         Path filePath = Paths.get(HLS_OUTPUT_DIR).resolve(filename);
+        System.out.println("Looking for file: " + filePath.toAbsolutePath());
+        System.out.println("File exists: " + Files.exists(filePath));
         if (!Files.exists(filePath)){
             return null;
         }
@@ -48,5 +53,19 @@ public class CacheService {
         redisTemplate.opsForValue().set(cacheKey, fileBytes, ttl, TimeUnit.SECONDS);
 
         return fileBytes;
+    }
+
+    public void clearSessionCache(String sessionId) {
+        ScanOptions options = ScanOptions.scanOptions()
+                .match("stream:" + sessionId + ":*" )
+                .count(100)
+                .build() ;
+
+        try (Cursor<String> cursor = redisTemplate.scan(options)) {
+            while(cursor.hasNext()) {
+                redisTemplate.delete(cursor.next());
+            }
+        }
+        System.out.println("Cache cleared for session: " + sessionId); ;
     }
 }

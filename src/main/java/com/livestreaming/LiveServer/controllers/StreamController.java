@@ -48,7 +48,13 @@ public class StreamController {
     @GetMapping("/{filename:.+}")
     public ResponseEntity<byte[]> serveFile(@PathVariable String filename) {
         try {
-            byte[] fileBytes = cacheService.getFile(filename);
+            String sessionId = streamService.getCurrentSessionId();
+            System.out.println("Serving file: " + filename + " | SessionId: " + sessionId);
+            if(sessionId == null) {
+                return ResponseEntity.status(404).body("Stream is not live".getBytes());
+            }
+
+            byte[] fileBytes = cacheService.getFile(filename, sessionId);
             if(fileBytes == null) {
                 return ResponseEntity.notFound().build();
             }
