@@ -1,6 +1,8 @@
 package com.livestreaming.LiveServer.services;
 
 import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
@@ -9,10 +11,10 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.Path;
-import java.util.Set;
 
 @Service
 public class StreamService {
+    private static final Logger log = LoggerFactory.getLogger(StreamService.class);
     private final CacheService cacheService;
     private Process ffmpegProcess;
     private static final String HLS_OUTPUT_DIR = "stream-output";
@@ -30,8 +32,10 @@ public class StreamService {
 
     public void startStream() throws Exception{
         currentSessionId = String.valueOf(System.currentTimeMillis());
+        log.info("Current stream session. sessionId: {} ", currentSessionId);
 
         File outputDir = new File(HLS_OUTPUT_DIR);
+        log.debug("Clearing output directory {}", outputDir.getAbsolutePath());
         if (outputDir.exists()) {
             for (File file : outputDir.listFiles()) {
                 file.delete();
@@ -73,19 +77,24 @@ public class StreamService {
         builder.inheritIO();
 
         ffmpegProcess = builder.start();
-        System.out.println("FFMPEG process started. Waiting for encoder on port 1935");
+        log.info("FFmpeg process started. sessionID: {}", currentSessionId);
     }
 
+    /**
+     * Check if stream is running
+     * @return true/false
+     */
     public boolean isRunning() {
         return ffmpegProcess != null && ffmpegProcess.isAlive();
     }
 
     @PreDestroy
     public void stopStream(){
-        if(ffmpegProcess != null && ffmpegProcess.isAlive()){
+        if(isRunning()){
 //            ffmpegProcess.destroyForcibly();
             ffmpegProcess.destroy();
-            System.out.println("FFMPEG process stopped");
+            log.info("FFmpeg process stopped. sessionID: {}", currentSessionId);
+            log.info("Stream stopped. sessionID: {}", currentSessionId);
         }
 
 //        // Clear stale cache when stream ends
